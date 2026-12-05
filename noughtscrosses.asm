@@ -11,6 +11,9 @@ TITLE JOGO_VELHA
   CLR_LINES EQU 0FH
   CLR_PLACEHOLDERS EQU 08H
 
+  H_CENTER EQU 12
+  W_CENTER EQU 39
+
   MATRIX DB 9 DUP(0)
 
   GAME_MODE DB 1
@@ -26,13 +29,24 @@ TITLE JOGO_VELHA
   HSEP DB '--+---+--'
   LEN_HSEP EQU 9
 
-  MSG_MENU DB '=== JOGO DA VELHA ===',13,10
-           DB '1 - Jogador X Jogador',13,10
-           DB '2 - Jogador X Computador',13,10
-           DB 'Escolha 1 ou 2 (sem ENTER): $'
+  MSG_MENU DB '=== JOGO DA VELHA ==='
+           DB '[1] Jogador vs Jogador'
+           DB '[2] Jogador vs Computador'
+           DB 'Digite [1] ou [2]:  '
+  
+  LEN_MENU_TITLE   EQU 21
+  LEN_MENU_SEL     EQU 3
+  LEN_MENU_OPT1    EQU 22
+  LEN_MENU_OPT2    EQU 25
+  LEN_MENU_INPUT   EQU 20
+  LINES_MENU_TITLE EQU 5
 
-  MSG_MODE_ERROR DB 13,10
-                 DB 'Modo invalido.',13,10,'$'
+  CLR_MENU_TITLE EQU 0110B
+  CLR_MENU_SEL   EQU 1011B
+  CLR_MENU_INST  EQU 1000B
+
+  MSG_MODE_ERROR DB 'Modo invalido. Aperte qualquer tecla para continuar.'
+  LEN_MODE_ERROR EQU 52
 
   MSG_TURN_X DB 13,10
              DB 'Jogador X - escolha (1-9): $'
@@ -76,12 +90,10 @@ MENU:
   MOV AX, 0003H
   INT 10H
 
-  LEA DX, MSG_MENU
-  MOV AH, 09H
-  INT 21H
+  CALL PRINT_MENU
 
-  MOV AH, 00H
-  INT 16H
+  MOV AH, 01H
+  INT 21h
 
   CMP AL, '1'
   JE SET_PVP
@@ -528,6 +540,159 @@ CPU_DONE:
 
 CPU_MOVE ENDP
 
+; ==========================================
+; IMPRESSÃO DO MENU
+; ==========================================
+
+PRINT_MENU PROC NEAR
+  PUSH AX
+  PUSH BX
+  PUSH CX
+  PUSH DX
+  PUSH DS
+  PUSH SI
+
+  MOV AH, 02H ; função de mover cursor
+  XOR BH, BH ; página 0
+
+  ; centraliza o menu verticalmente
+  MOV DH, LINES_MENU_TITLE
+  SHR DH, 1
+  NEG DH
+  ADD DH, H_CENTER
+
+  ; centraliza o menu horizontalmente
+  MOV DL, LEN_MENU_TITLE
+  CALL CENTER_TXT
+
+  INT 10H
+
+  ; imprime o título
+  MOV CX, LEN_MENU_TITLE
+  MOV BL, CLR_MENU_TITLE
+  LEA SI, MSG_MENU
+  CALL PRINT_STR
+
+  ; posiciona o cursor na próxima linha
+  MOV DL, LEN_MENU_OPT2
+  CALL CENTER_TXT
+  INC DH
+  INT 10H
+
+  ; imprime o índice da opção 1
+  MOV CX, LEN_MENU_SEL
+  MOV BL, 0BH
+  ADD SI, LEN_MENU_TITLE
+  CALL PRINT_STR
+
+  ; avança o cursor para depois do índice
+  PUSH DX
+  ADD DL, LEN_MENU_SEL
+  INT 10H
+  POP DX
+
+  ; imprime a opção 1
+  NEG CX
+  ADD CX, LEN_MENU_OPT1
+  MOV BL, 0FH
+  ADD SI, LEN_MENU_SEL
+  CALL PRINT_STR
+
+  ; posiciona o cursor na próxima linha
+  INC DH
+  INT 10H
+
+  ; imprime o índice da opção 2
+  ADD SI, CX
+  MOV CX, LEN_MENU_SEL
+  MOV BL, 0BH
+  CALL PRINT_STR
+
+  ; avança o cursor para depois do índice
+  PUSH DX
+  ADD DL, LEN_MENU_SEL
+  INT 10H
+  POP DX
+
+  ; imprime a opção 2
+  NEG CX
+  ADD CX, LEN_MENU_OPT2
+  MOV BL, 0FH
+  ADD SI, LEN_MENU_SEL
+  CALL PRINT_STR
+
+  ; posiciona o cursor na próxima linha
+  ADD DH, 2
+  MOV DL, LEN_MENU_INPUT
+  CALL CENTER_TXT
+  INT 10H
+
+  ; imprime a instrução para o usuário
+  ADD SI, CX
+  MOV CX, LEN_MENU_INPUT
+  MOV BL, CLR_MENU_INST
+  CALL PRINT_STR
+
+  ; posiciona o cursor depois da instrução
+  ADD DL, LEN_MENU_INPUT
+  DEC DL
+  INT 10H
+
+  POP SI
+  POP DS
+  POP DX
+  POP CX
+  POP BX
+  POP AX
+  RET
+PRINT_MENU ENDP
+
+; ==========================================
+; FUNÇÃO AUXILIAR: CENTRALIZA O TEXTO QUE SERÁ IMPRESSO
+; ==========================================
+
+CENTER_TXT PROC
+  SHR DL, 1
+  NEG DL
+  ADD DL, W_CENTER
+
+  RET
+CENTER_TXT ENDP
+
+; ==========================================
+; FUNÇÃO AUXILIAR: IMPRIME STRING COM ATRIBUTO
+; ==========================================
+
+PRINT_STR PROC
+  ; ENTRADAS:
+  ; BH = PÁGINA
+  ; DS:SI = INÍCIO DA STRING
+  ; BL = ATRIBUTO
+  ; CX = TAMANHO DA STRING
+
+  PUSH DS
+  PUSH SI
+  PUSH CX
+  PUSH AX
+
+  MOV AH, 09H
+
+  STD
+  ADD SI, CX
+  DEC SI
+
+PRINT_MENU_TITLE:
+  LODSB
+  INT 10H
+  LOOP PRINT_MENU_TITLE
+
+  POP AX
+  POP CX
+  POP SI
+  POP DS
+
+  RET
+PRINT_STR ENDP
 
 ; ==========================================
 ; DESENHO DO TABULEIRO
