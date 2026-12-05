@@ -159,11 +159,10 @@ MENU:
 
   LEA SI, MSG_MODE_ERROR
   MOV CX, LEN_MODE_ERROR
-  MOV BL, 04H
+  MOV BL, CLR_WARNING
   CALL PRINT_STR
 
-  MOV AH, 00H
-  INT 16H
+  CALL ANY_KEY
 
   JMP MENU
 
@@ -208,45 +207,71 @@ CHECK_MOVE:
 GAME_OVER:
   CALL DRAW_BOARD
 
+  MOV AH, 03H
+  INT 10H
+
   CMP WINNER, 'X'
   JE SHOW_X_WIN
 
   CMP WINNER, 'O'
   JE SHOW_O_WIN
 
-  LEA DX, MSG_DRAW
+  LEA SI, MSG_DRAW
+  MOV BL, CLR_DRAW
+  MOV CX, LEN_DRAW
+  MOV DL, LEN_DRAW
   JMP PRINT_RESULT
 
 SHOW_X_WIN:
-  LEA DX, MSG_X_WINS
+  LEA SI, MSG_X_WINS
+  MOV BL, CLR_X
+  MOV CX, LEN_WIN
+  MOV DL, LEN_WIN
   JMP PRINT_RESULT
 
 SHOW_O_WIN:
   CMP GAME_MODE, 2
   JE SHOW_CPU_WIN
 
-  LEA DX, MSG_O_WINS
+  LEA SI, MSG_O_WINS
+  MOV BL, CLR_O
+  MOV CX, LEN_WIN
+  MOV DL, LEN_WIN
   JMP PRINT_RESULT
 
 SHOW_CPU_WIN:
-  LEA DX, MSG_CPU_WINS
+  LEA SI, MSG_CPU_WINS
+  MOV BL, CLR_CPU
+  MOV CX, LEN_CPU_WIN
+  MOV DL, LEN_CPU_WIN
 
 PRINT_RESULT:
-  MOV AH, 09H
+  MOV AH, 02H
+  ADD DH, 2
+  CALL CENTER_TXT
+  INT 10H
+
+  CALL PRINT_STR
+
+  MOV AH, 02H
+  ADD DH, 2
+  MOV DL, LEN_REPLAY
+  CALL CENTER_TXT
+  INT 10H
+
+  MOV CX, LEN_REPLAY
+  LEA SI, MSG_REPLAY
+  MOV BL, CLR_REPLAY
+  CALL PRINT_STR
+
+  ADD DL, LEN_REPLAY
+  DEC DL
+  INT 10H
+
+  MOV AH, 01H
   INT 21H
 
-  LEA DX, MSG_REPLAY
-  MOV AH, 09H
-  INT 21H
-
-  MOV AH, 00H
-  INT 16H
-
-  ; CORRECAO DOS SALTOS DO TASM
-
-  CMP AL, 'S'
-  JE REINICIAR_JOGO
-
+  OR AL, 20H
   CMP AL, 's'
   JE REINICIAR_JOGO
 
@@ -306,47 +331,83 @@ RESET_BOARD ENDP
 HUMAN_MOVE PROC NEAR
 
   PUSH AX
+  PUSH BX
+  PUSH CX
   PUSH DX
   PUSH SI
 
+  XOR BH, BH
 ASK_MOVE:
+  CALL DRAW_BOARD
+  ; verifica de quem é a vez
   CMP TURN_NOW, 'X'
   JE ASK_X
 
-  LEA DX, MSG_TURN_O
+  ; inicializa os argumentos
+  ; para o jogador O
+  LEA SI, MSG_TURN_O ; 
+  MOV BL, CLR_O
   JMP PRINT_PROMPT
 
 ASK_X:
-  LEA DX, MSG_TURN_X
+  ; inicializa os argumentos
+  ; para o jogador X
+  LEA SI, MSG_TURN_X
+  MOV BL, CLR_X
 
 PRINT_PROMPT:
+  ; obtém a posição atual do cursor
+  MOV AH, 03H
+  INT 10H
+
+  ; imprime a identificação
+  ; do jogador centralizada
+  ; na tela
+  MOV AH, 02H
+  ADD DH, 2
+  MOV DL, LEN_MSG_PID
+  CALL CENTER_TXT
+  INT 10H
+
+  MOV CX, LEN_MSG_PID
+  CALL PRINT_STR
+
+  ; imprime a mensagem
+  ; do lance centralizada
+  ; na tela
+  MOV AH, 02H
+  INC DH
+  MOV DL, LEN_MSG_TURN
+  CALL CENTER_TXT
+  INT 10H
+
+  LEA DX, MSG_TURN
   MOV AH, 09H
   INT 21H
 
-  MOV AH, 00H
-  INT 16H
+  ; lê o caractere
+  ; digitado pelo jogador
+  MOV AH, 01H
+  INT 21H
 
-  ; Testa entrada de 1 a 9
-
+  ; testa entrada de 1 a 9
   CMP AL, '1'
   JB INVALID_MOVE
 
   CMP AL, '9'
   JA INVALID_MOVE
 
-  ; Converte ASCII em indice de 0 a 8
-
+  ; converte ASCII em indice de 0 a 8
   SUB AL, '1'
   XOR AH, AH
-  MOV SI, AX
+  LEA SI, MATRIX
+  ADD SI, AX
 
-  ; Verifica se a casa esta livre
-
+  ; verifica se a casa esta livre
   CMP BYTE PTR MATRIX[SI], 0
   JNE OCCUPIED
 
-  ; Grava X ou O
-
+  ; grava X ou O
   MOV AL, TURN_NOW
   MOV MATRIX[SI], AL
 
@@ -355,22 +416,47 @@ PRINT_PROMPT:
   JMP MOVE_OK
 
 INVALID_MOVE:
-  LEA DX, MSG_INVALID
-  MOV AH, 09H
-  INT 21H
+  MOV AH, 03H
+  INT 10H
 
-  JMP ASK_MOVE
+  MOV AH, 02H
+  ADD DH, 2
+  MOV DL, LEN_INVALID
+  CALL CENTER_TXT
+  INT 10H
+
+  LEA SI, MSG_INVALID
+  MOV CX, LEN_INVALID
+  
+  MOV BL, CLR_WARNING
+  CALL PRINT_STR
+
+  JMP MOVE_WARNING
 
 OCCUPIED:
-  LEA DX, MSG_BUSY
-  MOV AH, 09H
-  INT 21H
+  MOV AH, 03H
+  INT 10H
 
+  MOV AH, 02H
+  ADD DH, 2
+  MOV DL, LEN_BUSY
+  CALL CENTER_TXT
+  INT 10H
+
+  LEA SI, MSG_BUSY
+  MOV CX, LEN_BUSY
+  MOV BL, CLR_WARNING
+  CALL PRINT_STR
+
+MOVE_WARNING:
+  CALL ANY_KEY
   JMP ASK_MOVE
 
 MOVE_OK:
   POP SI
   POP DX
+  POP CX
+  POP BX
   POP AX
 
   RET
@@ -640,7 +726,7 @@ PRINT_MENU PROC NEAR
 
   ; imprime o índice da opção 1
   MOV CX, LEN_MENU_SEL
-  MOV BL, 0BH
+  MOV BL, CLR_MENU_SEL
   ADD SI, LEN_MENU_TITLE
   CALL PRINT_STR
 
@@ -653,7 +739,7 @@ PRINT_MENU PROC NEAR
   ; imprime a opção 1
   NEG CX
   ADD CX, LEN_MENU_OPT1
-  MOV BL, 0FH
+  MOV BL, CLR_MENU_OPT
   ADD SI, LEN_MENU_SEL
   CALL PRINT_STR
 
@@ -664,7 +750,7 @@ PRINT_MENU PROC NEAR
   ; imprime o índice da opção 2
   ADD SI, CX
   MOV CX, LEN_MENU_SEL
-  MOV BL, 0BH
+  MOV BL, CLR_MENU_SEL
   CALL PRINT_STR
 
   ; avança o cursor para depois do índice
@@ -676,7 +762,7 @@ PRINT_MENU PROC NEAR
   ; imprime a opção 2
   NEG CX
   ADD CX, LEN_MENU_OPT2
-  MOV BL, 0FH
+  MOV BL, CLR_MENU_OPT
   ADD SI, LEN_MENU_SEL
   CALL PRINT_STR
 
@@ -710,7 +796,7 @@ PRINT_MENU ENDP
 ; FUNÇÃO AUXILIAR: CENTRALIZA O TEXTO QUE SERÁ IMPRESSO
 ; ==========================================
 
-CENTER_TXT PROC
+CENTER_TXT PROC NEAR
   SHR DL, 1
   NEG DL
   ADD DL, W_CENTER
@@ -722,7 +808,7 @@ CENTER_TXT ENDP
 ; FUNÇÃO AUXILIAR: IMPRIME STRING COM ATRIBUTO
 ; ==========================================
 
-PRINT_STR PROC
+PRINT_STR PROC NEAR
   ; ENTRADAS:
   ; BH = PÁGINA
   ; DS:SI = INÍCIO DA STRING
@@ -752,6 +838,48 @@ PRINT_MENU_TITLE:
 
   RET
 PRINT_STR ENDP
+
+; ==========================================
+; MENSAGEM "APERTE QUALQUER TECLA"
+; ==========================================
+
+ANY_KEY PROC NEAR
+  PUSH AX
+  PUSH BX
+  PUSH CX
+  PUSH DX
+  PUSH DI
+
+  MOV AH, 01H
+  MOV CH, 20H
+  INT 10H
+
+  MOV AH, 02H
+  ADD DH, 1
+  MOV DL, LEN_ANY_KEY
+  CALL CENTER_TXT
+  INT 10H
+
+  LEA SI, MSG_ANY_KEY
+  MOV CX, LEN_ANY_KEY
+  MOV BL, CLR_HINT
+  CALL PRINT_STR
+
+  MOV AH, 01H
+  INT 21H
+
+  MOV AH, 01H
+  MOV CH, 06H
+  INT 10H
+
+  POP DI
+  POP DX
+  POP CX
+  POP BX
+  POP AX
+
+  RET
+ANY_KEY ENDP
 
 ; ==========================================
 ; DESENHO DO TABULEIRO
