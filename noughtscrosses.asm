@@ -3,77 +3,123 @@ TITLE JOGO_VELHA
 .STACK 100H
 
 .DATA
+  ; ==========================================
+  ; CONFIGURAÇÕES DE VÍDEO E POSICIONAMENTO
+  ; ==========================================
+
   VIDEO_SEG EQU 0B800H
   ADDR_TAB EQU 710
-
-  CLR_X EQU 0CH
-  CLR_O EQU 09H
-  CLR_LINES EQU 0FH
-  CLR_PLACEHOLDERS EQU 08H
 
   H_CENTER EQU 12
   W_CENTER EQU 39
 
-  MATRIX DB 9 DUP(0)
+  ; ==========================================
+  ; ATRIBUTOS DE CORES
+  ; ==========================================
+
+  ; Tabuleiro
+  CLR_X EQU 0CH
+  CLR_O EQU 09H
+  CLR_CPU EQU 0AH
+  CLR_LINES EQU 0FH
+  CLR_PLACEHOLDERS EQU 08H
+  CLR_DRAW EQU 0DH
+
+  ; Interface
+  CLR_WARNING EQU 04H
+  CLR_HINT EQU 08H
+
+  ; Menu
+  CLR_MENU_TITLE EQU 06H
+  CLR_MENU_SEL EQU 0BH
+  CLR_MENU_INST EQU 08H
+  CLR_MENU_OPT EQU 0FH
+
+  ; Encerramento
+  CLR_REPLAY EQU 0FH
+
+  ; ==========================================
+  ; ESTADO DO JOGO
+  ; ==========================================
 
   GAME_MODE DB 1
   TURN_NOW DB 'X'
   MOVE_COUNT DB 0
   WINNER DB 0
 
-  ; Combinacoes vencedoras
+  ; ==========================================
+  ; ESTRUTURAS DE DADOS DO JOGO
+  ; ==========================================
+
+  MATRIX DB 9 DUP(0)
+
+  ; Combinações vencedoras
   WIN_COMBOS DB 0,1,2, 3,4,5, 6,7,8
              DB 0,3,6, 1,4,7, 2,5,8
              DB 0,4,8, 2,4,6
 
+  ; ==========================================
+  ; ELEMENTOS GRÁFICOS DO TABULEIRO
+  ; ==========================================
+
   HSEP DB '--+---+--'
   LEN_HSEP EQU 9
+
+  ; ==========================================
+  ; MENU PRINCIPAL
+  ; ==========================================
 
   MSG_MENU DB '=== JOGO DA VELHA ==='
            DB '[1] Jogador vs Jogador'
            DB '[2] Jogador vs Computador'
            DB 'Digite [1] ou [2]:  '
-  
-  LEN_MENU_TITLE   EQU 21
-  LEN_MENU_SEL     EQU 3
-  LEN_MENU_OPT1    EQU 22
-  LEN_MENU_OPT2    EQU 25
-  LEN_MENU_INPUT   EQU 20
+
+  LEN_MENU_TITLE EQU 21
+  LEN_MENU_SEL EQU 3
+  LEN_MENU_OPT1 EQU 22
+  LEN_MENU_OPT2 EQU 25
+  LEN_MENU_INPUT EQU 20
   LINES_MENU_TITLE EQU 5
 
-  CLR_MENU_TITLE EQU 0110B
-  CLR_MENU_SEL   EQU 1011B
-  CLR_MENU_INST  EQU 1000B
+  MSG_MODE_ERROR DB 'Modo invalido.$'
+  LEN_MODE_ERROR EQU 14
 
-  MSG_MODE_ERROR DB 'Modo invalido. Aperte qualquer tecla para continuar.'
-  LEN_MODE_ERROR EQU 52
+  ; ==========================================
+  ; MENSAGENS DE JOGADA
+  ; ==========================================
 
-  MSG_TURN_X DB 13,10
-             DB 'Jogador X - escolha (1-9): $'
+  MSG_TURN_X DB 'Jogador X$'
+  MSG_TURN_O DB 'Jogador O$'
+  MSG_TURN DB 'Digite o lance [1-9]: $'
 
-  MSG_TURN_O DB 13,10
-             DB 'Jogador O - escolha (1-9): $'
+  LEN_MSG_PID EQU 9
+  LEN_MSG_TURN EQU 23
 
-  MSG_INVALID DB 13,10
-              DB 'Posicao invalida!',13,10,'$'
+  MSG_INVALID DB 'Posicao invalida!$'
+  LEN_INVALID EQU 17
 
-  MSG_BUSY DB 13,10
-           DB 'Essa casa ja esta ocupada!',13,10,'$'
+  MSG_BUSY DB 'Essa casa ja esta ocupada!$'
+  LEN_BUSY EQU 26
 
-  MSG_X_WINS DB 13,10
-             DB 'Vitoria do jogador X!',13,10,'$'
+  ; ==========================================
+  ; MENSAGENS DE ENCERRAMENTO
+  ; ==========================================
 
-  MSG_O_WINS DB 13,10
-             DB 'Vitoria do jogador O!',13,10,'$'
+  MSG_X_WINS DB 'Vitoria do jogador X!'
+  MSG_O_WINS DB 'Vitoria do jogador O!'
+  LEN_WIN EQU 21
 
-  MSG_CPU_WINS DB 13,10
-               DB 'Vitoria do computador!',13,10,'$'
+  MSG_CPU_WINS DB 'Vitoria do computador!'
+  LEN_CPU_WIN EQU 22
 
-  MSG_DRAW DB 13,10
-           DB 'Empate!',13,10,'$'
+  MSG_DRAW DB 'Empate!'
+  LEN_DRAW EQU 7
 
-  MSG_REPLAY DB 13,10
-             DB 'Jogar novamente? (S/N): $'
+  MSG_REPLAY DB 'Jogar novamente? [S/N]:  '
+  LEN_REPLAY EQU 25
+
+  MSG_ANY_KEY DB 'Aperte qualquer tecla para continuar.'
+  LEN_ANY_KEY EQU 37
 
 .CODE
 
