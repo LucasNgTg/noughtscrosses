@@ -425,14 +425,16 @@ PRINT_PROMPT:
   XOR AH, AH
   MOV SI, AX
 
-  ; Verifica se a casa esta livre
-  MOV AL, MATRIX[SI]
+  LEA BX, MATRIX
+
+  ; Verifica se a casa está livre
+  MOV AL, [BX+SI]
   CMP AL, 0
   JNE OCCUPIED
 
   ; Grava X ou O
   MOV AL, TURN_NOW
-  MOV MATRIX[SI], AL
+  MOV [BX+SI], AL
   INC MOVE_COUNT
 
   JMP MOVE_OK
@@ -479,25 +481,49 @@ CHECK_WIN PROC NEAR
   PUSH AX
   PUSH BX
   PUSH CX
+  PUSH DI
   PUSH SI
 
   LEA SI, WIN_COMBOS
+  LEA BX, MATRIX
+
+  ; 8 condições possíveis de vitória
   MOV CX, 8
 
 CHECK_LINE:
-  XOR BH, BH
 
-  MOV BL, [SI]
-  MOV AL, MATRIX[BX]
+  ; Armazena o primeiro índice do combo
+  ; no byte inferior de DI
+  MOV DI, [SI]
+  ; Zera o byte superior de DI
+  AND DI, 0FFH
+
+  ; Se o valor da posição analisada
+  ; for zero, a sequência não contém um combo vencedor
+  MOV AL, [BX+DI]
   CMP AL, 0
   JE NEXT_LINE
 
-  MOV BL, [SI+1]
-  CMP AL, MATRIX[BX]
+  ; Armazena o segundo índice do combo
+  ; no byte inferior de DI
+  MOV DI, [SI+1]
+  ; Zera o byte superior de DI
+  AND DI, 0FFH
+
+  ; Se os valores das outras posições do combo
+  ; não forem iguais ao da primeira,
+  ; a sequência não contém um combo vencedor
+
+  CMP AL, [BX+DI]
   JNE NEXT_LINE
 
-  MOV BL, [SI+2]
-  CMP AL, MATRIX[BX]
+  ; Armazena o terceiro índice do combo
+  ; no byte inferior de DI
+  MOV DI, [SI+2]
+  ; Zera o byte superior de DI
+  AND DI, 0FFH
+
+  CMP AL, [BX+DI]
   JNE NEXT_LINE
 
   MOV WINNER, AL
@@ -509,6 +535,7 @@ NEXT_LINE:
 
 END_CHECK:
   POP SI
+  POP DI
   POP CX
   POP BX
   POP AX
@@ -528,13 +555,15 @@ FIND_TACTIC PROC NEAR
   PUSH CX
   PUSH DX
   PUSH SI
+  PUSH DI
 
-  ; AL = marca que queremos analisar
-  MOV DL, AL
   LEA SI, WIN_COMBOS
+  LEA BX, MATRIX
   MOV CX, 8
+  XOR DL, DL
 
 TACTIC_LINE:
+  ; Contador de símbolos buscados no combo
   XOR DH, DH
   MOV AH, 0FFH
 
@@ -542,17 +571,21 @@ TACTIC_LINE:
   MOV CX, 3
 
 TACTIC_CELL:
-  MOV BL, [SI]
-  XOR BH, BH
-  MOV BL, MATRIX[BX]
+  ; Armazena o índice do combo em DI (byte)
+  MOV DI, [SI]
+  AND DI, 0FFH
 
-  CMP BL, DL
+  ; Comparação em byte
+
+  ; Verifica se a posição contém o símbolo buscado
+  CMP [BX+DI], AL
   JE TACTIC_MATCH
 
-  CMP BL, 0
+  ; Verifica se a posição está vazia
+  CMP [BX+DI], DL
   JE TACTIC_EMPTY
 
-  ; Existe marca adversaria
+  ; Existe símbolo oposto
   OR DH, 80H
   JMP TACTIC_ADVANCE
 
@@ -585,6 +618,7 @@ TACTIC_NEXT:
   MOV AL, 0FFH
 
 TACTIC_DONE:
+  POP DI
   POP SI
   POP DX
   POP CX
@@ -602,9 +636,12 @@ FIND_TACTIC ENDP
 CPU_MOVE PROC NEAR
 
   PUSH AX
+  PUSH BX
   PUSH SI
 
-  ; Tenta completar uma linha com o simbolo da CPU
+  LEA BX, MATRIX
+
+  ; Tenta completar uma linha com o símbolo da CPU
   MOV AL, CPU_SYMBOL
   CALL FIND_TACTIC
   CMP AL, 0FFH
@@ -618,8 +655,8 @@ CPU_MOVE PROC NEAR
   CMP AL, 0FFH
   JNE CPU_PLACE
 
-  ; Se possivel, ocupa o centro
-  MOV AL, MATRIX[4]
+  ; Se possível, ocupa o centro
+  MOV AL, [BX+4]
   CMP AL, 0
   JNE CPU_FIND_FREE
 
@@ -633,7 +670,7 @@ CPU_SEARCH:
   CMP SI, 9
   JAE CPU_DONE
 
-  MOV AL, MATRIX[SI]
+  MOV AL, [BX+SI]
   CMP AL, 0
   JE CPU_FOUND
 
@@ -649,11 +686,12 @@ CPU_PLACE:
 
   ; Grava o simbolo atual da CPU na matriz
   MOV AL, CPU_SYMBOL
-  MOV MATRIX[SI], AL
+  MOV [BX+SI], AL
   INC MOVE_COUNT
 
 CPU_DONE:
   POP SI
+  POP BX
   POP AX
 
   RET
