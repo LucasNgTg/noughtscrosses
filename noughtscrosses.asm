@@ -44,6 +44,7 @@ TITLE JOGO_VELHA
 
   GAME_MODE DB 1
   TURN_NOW DB 'X'
+  CPU_SYMBOL DB 'O'
   MOVE_COUNT DB 0
   WINNER DB 0
 
@@ -138,23 +139,35 @@ TITLE JOGO_VELHA
 
 MAIN PROC
 
+  ; Carrega dados em DS
+
   MOV AX, @DATA
   MOV DS, AX
 
 MENU:
+  ; Inicia o modo vídeo 03H (texto)
+
   MOV AX, 0003H
   INT 10H
 
   CALL PRINT_MENU
 
+  ; Lê o caractere digitado pelo usuário
+
   MOV AH, 01H
   INT 21H
+
+  ; Se for 1, modo PvP
 
   CMP AL, '1'
   JE SET_PVP
 
+  ; Se for 2, modo PvC
+
   CMP AL, '2'
   JE SET_PVC
+
+  ; Se for 3, sair do jogo
 
   CMP AL, '3'
   JE ENCERRAR_JOGO
@@ -191,6 +204,8 @@ SET_PVC:
 
 START_MATCH:
   CALL RESET_BOARD
+  ; Padrao: CPU joga como segundo ('O')
+  MOV CPU_SYMBOL, 'O'
 
   ; No modo PvP, X sempre comeca
   CMP GAME_MODE, 2
@@ -202,9 +217,11 @@ START_MATCH:
 
   AND DL, 1
   CMP DL, 0
+  ; Se DL == 0, humano comeca com 'X' e CPU fica com 'O'
   JE GAME_LOOP
 
-  MOV TURN_NOW, 'O'
+  ; Se DL == 1, CPU comeca e assume o simbolo 'X' (TURN_NOW ja eh 'X')
+  MOV CPU_SYMBOL, 'X'
 
 GAME_LOOP:
   CALL DRAW_BOARD
@@ -212,7 +229,9 @@ GAME_LOOP:
   CMP GAME_MODE, 2
   JNE HUMAN_TURN
 
-  CMP TURN_NOW, 'O'
+  ; Verifica se o turno atual pertence ao simbolo da CPU
+  MOV AL, CPU_SYMBOL
+  CMP TURN_NOW, AL
   JNE HUMAN_TURN
 
   CALL CPU_MOVE
@@ -241,12 +260,25 @@ GAME_OVER:
   XOR BH, BH
   INT 10H
 
+  ; Verifica empate primeiro
+  CMP WINNER, 0
+  JE SHOW_DRAW
+
+  ; No modo PvC, verifica se o vencedor foi a CPU (seja 'X' ou 'O')
+  CMP GAME_MODE, 2
+  JNE CHECK_HUMAN_WINNER
+
+  MOV AL, CPU_SYMBOL
+  CMP WINNER, AL
+  JE SHOW_CPU_WIN
+
+CHECK_HUMAN_WINNER:
   CMP WINNER, 'X'
   JE SHOW_X_WIN
 
-  CMP WINNER, 'O'
-  JE SHOW_O_WIN
+  JMP SHOW_O_WIN
 
+SHOW_DRAW:
   LEA SI, MSG_DRAW
   MOV BL, CLR_DRAW
   MOV CX, LEN_DRAW
@@ -259,9 +291,6 @@ SHOW_X_WIN:
   JMP PRINT_RESULT
 
 SHOW_O_WIN:
-  CMP GAME_MODE, 2
-  JE SHOW_CPU_WIN
-
   LEA SI, MSG_O_WINS
   MOV BL, CLR_O
   MOV CX, LEN_WIN
@@ -575,14 +604,16 @@ CPU_MOVE PROC NEAR
   PUSH AX
   PUSH SI
 
-  ; Tenta completar uma linha de O
-  MOV AL, 'O'
+  ; Tenta completar uma linha com o simbolo da CPU
+  MOV AL, CPU_SYMBOL
   CALL FIND_TACTIC
   CMP AL, 0FFH
   JNE CPU_PLACE
 
-  ; Tenta impedir a vitoria de X
-  MOV AL, 'X'
+  ; Tenta impedir a vitoria do adversario
+  MOV AL, CPU_SYMBOL
+  ; Converte 'X' <-> 'O' para buscar ameaca do oponente
+  XOR AL, 17H
   CALL FIND_TACTIC
   CMP AL, 0FFH
   JNE CPU_PLACE
@@ -616,7 +647,8 @@ CPU_PLACE:
   XOR AH, AH
   MOV SI, AX
 
-  MOV AL, 'O'
+  ; Grava o simbolo atual da CPU na matriz
+  MOV AL, CPU_SYMBOL
   MOV MATRIX[SI], AL
   INC MOVE_COUNT
 
@@ -927,7 +959,7 @@ SKIP_PRINT_VSEP:
 PRINT_HSEP:
   LODSB
   MOV ES:[DI], AX
-  ADD DI, 222
+  ADD DI, 2
   LOOP PRINT_HSEP
 
   POP SI
