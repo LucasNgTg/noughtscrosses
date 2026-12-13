@@ -42,10 +42,15 @@ TITLE JOGO_VELHA
   ; ESTADO DO JOGO
   ; ==========================================
 
+  ; Modo de jogo (1 = PvP, 2 = PvC)
   GAME_MODE DB 1
+  ; De quem é a vez
   TURN_NOW DB 'X'
+  ; Símbolo da CPU
   CPU_SYMBOL DB 'O'
+  ; Quantidade de jogadas
   MOVE_COUNT DB 0
+  ; Se há vencedor
   WINNER DB 0
 
   ; ==========================================
@@ -179,6 +184,8 @@ MENU:
   XOR BH, BH
   INT 10H
 
+  ; Se o modo for inválido, imprimir
+  ; mensagem de erro
   ADD DH, 2
   LEA SI, MSG_MODE_ERROR
   MOV CX, LEN_MODE_ERROR
@@ -189,6 +196,7 @@ MENU:
   JMP MENU
 
 ENCERRAR_JOGO:
+  ; Limpa a tela
   MOV AX, 0003H
   INT 10H
 
@@ -204,23 +212,23 @@ SET_PVC:
 
 START_MATCH:
   CALL RESET_BOARD
-  ; Padrao: CPU joga como segundo ('O')
+  ; Padrão: CPU joga como segundo (O)
   MOV CPU_SYMBOL, 'O'
 
-  ; No modo PvP, X sempre comeca
+  ; Se o modo não for PvC, pula sorteio
   CMP GAME_MODE, 2
   JNE GAME_LOOP
 
-  ; Sorteia quem comeca contra a CPU usando os centesimos de segundo
+  ; Sorteia quem começa contra a CPU usando os centésimos de segundo
   MOV AH, 2CH
   INT 21H
 
   AND DL, 1
   CMP DL, 0
-  ; Se DL == 0, humano comeca com 'X' e CPU fica com 'O'
+  ; Se DL == 0, humano começa com X e CPU fica com O
   JE GAME_LOOP
 
-  ; Se DL == 1, CPU comeca e assume o simbolo 'X' (TURN_NOW ja eh 'X')
+  ; Se DL == 1, CPU começa e assume o símbolo X (TURN_NOW já é X)
   MOV CPU_SYMBOL, 'X'
 
 GAME_LOOP:
@@ -229,7 +237,7 @@ GAME_LOOP:
   CMP GAME_MODE, 2
   JNE HUMAN_TURN
 
-  ; Verifica se o turno atual pertence ao simbolo da CPU
+  ; Verifica se o turno atual pertence ao símbolo da CPU
   MOV AL, CPU_SYMBOL
   CMP TURN_NOW, AL
   JNE HUMAN_TURN
@@ -243,13 +251,14 @@ HUMAN_TURN:
 CHECK_MOVE:
   CALL CHECK_WIN
 
+  ; Se a saída for 0, o jogo continua
   CMP WINNER, 0
   JNE GAME_OVER
 
   CMP MOVE_COUNT, 9
   JE GAME_OVER
 
-  ; Alterna o simbolo entre X e O
+  ; Alterna o símbolo entre X e O
   XOR TURN_NOW, 17H
   JMP GAME_LOOP
 
@@ -264,10 +273,10 @@ GAME_OVER:
   CMP WINNER, 0
   JE SHOW_DRAW
 
-  ; No modo PvC, verifica se o vencedor foi a CPU (seja 'X' ou 'O')
   CMP GAME_MODE, 2
   JNE CHECK_HUMAN_WINNER
 
+  ; No modo PvC, verifica se o vencedor foi a CPU (seja X ou O)
   MOV AL, CPU_SYMBOL
   CMP WINNER, AL
   JE SHOW_CPU_WIN
@@ -305,13 +314,14 @@ PRINT_RESULT:
   ADD DH, 2
   CALL PRINT_CENTERED
 
+  ; Pergunta se deseja jogar novamente
   ADD DH, 2
   LEA SI, MSG_REPLAY
   MOV CX, LEN_REPLAY
   MOV BL, CLR_REPLAY
   CALL PRINT_CENTERED
 
-  ; Posiciona cursor no final da pergunta
+  ; Posiciona o cursor no final da pergunta
   MOV AH, 02H
   ADD DL, LEN_REPLAY - 1
   INT 10H
@@ -319,6 +329,7 @@ PRINT_RESULT:
   MOV AH, 01H
   INT 21H
 
+  ; Se S/s, jogar novamente
   OR AL, 20H
   CMP AL, 's'
   JNE VOLTAR_MENU
@@ -335,6 +346,8 @@ MAIN ENDP
 ; ==========================================
 
 RESET_BOARD PROC NEAR
+  ; Entradas: nenhuma
+  ; Saídas: nenhuma
 
   PUSH AX
   PUSH CX
@@ -344,6 +357,7 @@ RESET_BOARD PROC NEAR
   PUSH DS
   POP ES
 
+  ; Zera todos os elementos da matriz
   CLD
   LEA DI, MATRIX
   MOV CX, 9
@@ -369,6 +383,8 @@ RESET_BOARD ENDP
 ; ==========================================
 
 HUMAN_MOVE PROC NEAR
+  ; Entradas: nenhuma
+  ; Saídas: nenhuma
 
   PUSH AX
   PUSH BX
@@ -377,8 +393,10 @@ HUMAN_MOVE PROC NEAR
   PUSH SI
 
 ASK_MOVE:
+  ; Redesenha o tabuleiro a cada atualização
   CALL DRAW_BOARD
 
+  ; Verifica qual símbolo e qual cor usar
   CMP TURN_NOW, 'X'
   JE ASK_X
 
@@ -391,6 +409,7 @@ ASK_X:
   MOV BL, CLR_X
 
 PRINT_PROMPT:
+  ; Obtém a posição atual do cursor
   MOV AH, 03H
   XOR BH, BH
   INT 10H
@@ -410,17 +429,18 @@ PRINT_PROMPT:
   MOV AH, 09H
   INT 21H
 
-  ; Le o caractere digitado
+  ; Lê o caractere digitado
   MOV AH, 01H
   INT 21H
 
+  ; Verifica se a resposta está dentro do intervalo [1-9]
   CMP AL, '1'
   JB INVALID_MOVE
 
   CMP AL, '9'
   JA INVALID_MOVE
 
-  ; Converte ASCII em indice de 0 a 8
+  ; Converte ASCII em índice de 0 a 8
   SUB AL, '1'
   XOR AH, AH
   MOV SI, AX
@@ -450,6 +470,8 @@ OCCUPIED:
 
 SHOW_WARNING:
   PUSH CX
+  ; 03H altera CX
+  ; Obtém a posição atual do cursor
   MOV AH, 03H
   XOR BH, BH
   INT 10H
@@ -479,6 +501,10 @@ HUMAN_MOVE ENDP
 ; ==========================================
 
 CHECK_WIN PROC NEAR
+  ; Entradas: nenhuma
+  ; Saídas:
+  ; WINNER =  símbolo do vencedor ou
+  ;           0 se não houver
 
   PUSH AX
   PUSH BX
@@ -548,10 +574,17 @@ CHECK_WIN ENDP
 
 
 ; ==========================================
-; BUSCA JOGADA TATICA DA CPU
+; BUSCA JOGADA TÁTICA DA CPU
 ; ==========================================
 
 FIND_TACTIC PROC NEAR
+  ; Entradas:
+  ; AL = símbolo que queremos analisar
+  ; Saídas:
+  ; AL = índice livre ou
+  ;      0FFH se não houver
+  ;      lance vencedor ou
+  ;      impedimento do adversário
 
   PUSH BX
   PUSH CX
@@ -604,13 +637,17 @@ TACTIC_ADVANCE:
 
   POP CX
 
+  ; Se houver 2 símbolos iguais na sequência,
+  ; verifica se a terceira posição está livre
   CMP DH, 2
   JNE TACTIC_NEXT
 
+  ; Se AH não foi modificado,
+  ; a posição não está livre
   CMP AH, 0FFH
   JE TACTIC_NEXT
 
-  ; Retorna indice livre em AL
+  ; Retorna o índice livre em AL
   MOV AL, AH
   JMP TACTIC_DONE
 
@@ -632,10 +669,12 @@ FIND_TACTIC ENDP
 
 
 ; ==========================================
-; JOGADA AUTOMATICA DO COMPUTADOR
+; JOGADA AUTOMÁTICA DO COMPUTADOR
 ; ==========================================
 
 CPU_MOVE PROC NEAR
+  ; Entradas: nenhuma
+  ; Saídas: nenhuma
 
   PUSH AX
   PUSH BX
@@ -649,9 +688,9 @@ CPU_MOVE PROC NEAR
   CMP AL, 0FFH
   JNE CPU_PLACE
 
-  ; Tenta impedir a vitoria do adversario
+  ; Tenta impedir a vitória do adversário
   MOV AL, CPU_SYMBOL
-  ; Converte 'X' <-> 'O' para buscar ameaca do oponente
+  ; Converte X <-> O para buscar ameaça do oponente
   XOR AL, 17H
   CALL FIND_TACTIC
   CMP AL, 0FFH
@@ -660,6 +699,7 @@ CPU_MOVE PROC NEAR
   ; Se possível, ocupa o centro
   MOV AL, [BX+4]
   CMP AL, 0
+  ; Se não, procura a primeira posição livre
   JNE CPU_FIND_FREE
 
   MOV AL, 4
@@ -683,10 +723,11 @@ CPU_FOUND:
   MOV AX, SI
 
 CPU_PLACE:
+  ; Índice em AL
   XOR AH, AH
   MOV SI, AX
 
-  ; Grava o simbolo atual da CPU na matriz
+  ; Grava o símbolo atual da CPU na matriz
   MOV AL, CPU_SYMBOL
   MOV [BX+SI], AL
   INC MOVE_COUNT
@@ -706,6 +747,8 @@ CPU_MOVE ENDP
 ; ==========================================
 
 PRINT_MENU PROC NEAR
+  ; Entradas: nenhuma
+  ; Saídas: nenhuma
 
   PUSH AX
   PUSH BX
@@ -713,20 +756,21 @@ PRINT_MENU PROC NEAR
   PUSH DX
   PUSH SI
 
-  ; Titulo centralizado
+  ; Título centralizado
   MOV DH, H_CENTER - 3
   LEA SI, MSG_TITLE
   MOV CX, LEN_TITLE
   MOV BL, CLR_MENU_TITLE
   CALL PRINT_CENTERED
 
-  ; Opcao 1
+  ; Opção 1
   INC DH
   MOV DL, LEN_MENU_WIDTH
   CALL CENTER_TXT
   MOV AH, 02H
   INT 10H
 
+  ; Número da opção
   LEA SI, MSG_SEL1
   MOV CX, LEN_SEL
   MOV BL, CLR_MENU_SEL
@@ -735,16 +779,18 @@ PRINT_MENU PROC NEAR
   ADD DL, LEN_SEL
   INT 10H
 
+  ; Descrição da opção
   LEA SI, MSG_OPT1
   MOV CX, LEN_OPT1
   MOV BL, CLR_MENU_OPT
   CALL PRINT_STR
 
-  ; Opcao 2
+  ; Opção 2
   INC DH
   SUB DL, LEN_SEL
   INT 10H
 
+  ; Número da opção
   LEA SI, MSG_SEL2
   MOV CX, LEN_SEL
   MOV BL, CLR_MENU_SEL
@@ -753,16 +799,18 @@ PRINT_MENU PROC NEAR
   ADD DL, LEN_SEL
   INT 10H
 
+  ; Descrição da opção
   LEA SI, MSG_OPT2
   MOV CX, LEN_OPT2
   MOV BL, CLR_MENU_OPT
   CALL PRINT_STR
 
-  ; Opcao 3
+  ; Opção 3
   INC DH
   SUB DL, LEN_SEL
   INT 10H
 
+  ; Número da opção
   LEA SI, MSG_SEL3
   MOV CX, LEN_SEL
   MOV BL, CLR_MENU_SEL
@@ -771,19 +819,20 @@ PRINT_MENU PROC NEAR
   ADD DL, LEN_SEL
   INT 10H
 
+  ; Descrição da opção
   LEA SI, MSG_OPT3
   MOV CX, LEN_OPT3
   MOV BL, CLR_MENU_OPT
   CALL PRINT_STR
 
-  ; Instrucao
+  ; Instrução
   ADD DH, 2
   LEA SI, MSG_INPUT
   MOV CX, LEN_INPUT
   MOV BL, CLR_MENU_INST
   CALL PRINT_CENTERED
 
-  ; Posiciona cursor depois da instrucao
+  ; Posiciona o cursor depois da instrução
   MOV AH, 02H
   ADD DL, LEN_INPUT - 1
   INT 10H
@@ -803,7 +852,13 @@ PRINT_MENU ENDP
 ; FUNÇÕES AUXILIARES DE TEXTO
 ; ==========================================
 
+; Retorna a coluna do cursor que permite centralizar o texto
 CENTER_TXT PROC NEAR
+  ; Entradas:
+  ; DL = Número de caracteres
+  ; Saídas:
+  ; DL = Coluna inicial centralizada
+
   SHR DL, 1
   NEG DL
   ADD DL, W_CENTER
@@ -811,14 +866,13 @@ CENTER_TXT PROC NEAR
 CENTER_TXT ENDP
 
 
+; Imprime uma string centralizada na linha
 PRINT_CENTERED PROC NEAR
-  ; ENTRADAS:
-  ; DH = LINHA
-  ; DS:SI = STRING
-  ; CX = TAMANHO
-  ; BL = ATRIBUTO
-  ; SAÍDA:
-  ; DL = COLUNA INICIAL CENTRALIZADA
+  ; Entradas:
+  ; DH = Linha
+  ; CX = Tamanho
+  ; DS:SI = String
+  ; BL = Atributo
 
   PUSH AX
 
@@ -835,12 +889,13 @@ PRINT_CENTERED PROC NEAR
 PRINT_CENTERED ENDP
 
 
+; Imprime uma string com atributo
 PRINT_STR PROC NEAR
-  ; ENTRADAS:
-  ; BH = PÁGINA
-  ; DS:SI = INÍCIO DA STRING
-  ; BL = ATRIBUTO
-  ; CX = TAMANHO DA STRING
+  ; Entradas:
+  ; BH = Página
+  ; DS:SI = Início da string
+  ; BL = Atributo
+  ; CX = Tamanho da string
 
   PUSH AX
   PUSH CX
@@ -871,6 +926,9 @@ PRINT_STR ENDP
 ; ==========================================
 
 ANY_KEY PROC NEAR
+  ; Entradas:
+  ; DH = Linha atual do cursor
+  ; Saídas: nenhuma
 
   PUSH AX
   PUSH BX
@@ -892,7 +950,7 @@ ANY_KEY PROC NEAR
   MOV AH, 01H
   INT 21H
 
-  ; Restaura o cursor
+  ; Restaura o tamanho do cursor
   MOV AH, 01H
   MOV CH, 06H
   INT 10H
@@ -909,10 +967,12 @@ ANY_KEY ENDP
 
 
 ; ==========================================
-; DESENHO DO TABULEIRO
+; IMPRIME O TABULEIRO
 ; ==========================================
 
 DRAW_BOARD PROC NEAR
+  ; Entradas: nenhuma
+  ; Saídas: nenhuma
 
   PUSH AX
   PUSH CX
@@ -943,6 +1003,8 @@ COL:
   MOV AH, CLR_PLACEHOLDERS
   PUSH AX
 
+  ; Se o elemento for 0, imprime o número
+  ; da posição
   MOV AL, DS:[SI]
   CMP AL, 0
   JE PRINT_POS
@@ -966,9 +1028,11 @@ PRINT_POS:
   MOV ES:[DI], AX
 
 CONTINUE_PRINT_TAB:
+  ; Pula a última impressão do separador
   CMP CX, 1
   JE SKIP_PRINT_VSEP
 
+  ; Espaçamento de 1 caractere
   ADD DI, 4
   PUSH AX
   MOV AL, '|'
@@ -996,6 +1060,7 @@ SKIP_PRINT_VSEP:
   LEA SI, HSEP
   MOV CX, LEN_HSEP
 
+; Escreve o separador horizontal com atributo
 PRINT_HSEP:
   LODSB
   MOV ES:[DI], AX
@@ -1011,7 +1076,7 @@ SKIP_PRINT_HSEP:
   POP CX
   LOOP LIN
 
-  ; Posiciona cursor abaixo do tabuleiro
+  ; Posiciona o cursor abaixo do tabuleiro
   MOV AH, 02H
   MOV BH, 00H
   MOV DX, 0A00H
