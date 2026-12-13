@@ -323,7 +323,8 @@ PRINT_RESULT:
 
   ; Posiciona o cursor no final da pergunta
   MOV AH, 02H
-  ADD DL, LEN_REPLAY - 1
+  ADD DL, LEN_REPLAY
+  DEC DL
   INT 10H
 
   MOV AH, 01H
@@ -757,7 +758,8 @@ PRINT_MENU PROC NEAR
   PUSH SI
 
   ; Título centralizado
-  MOV DH, H_CENTER - 3
+  MOV DH, H_CENTER
+  SUB DH, 3
   LEA SI, MSG_TITLE
   MOV CX, LEN_TITLE
   MOV BL, CLR_MENU_TITLE
@@ -834,7 +836,8 @@ PRINT_MENU PROC NEAR
 
   ; Posiciona o cursor depois da instrução
   MOV AH, 02H
-  ADD DL, LEN_INPUT - 1
+  ADD DL, LEN_INPUT
+  DEC DL
   INT 10H
 
   POP SI
