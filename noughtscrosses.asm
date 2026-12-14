@@ -177,6 +177,7 @@ MENU:
   CMP AL, '3'
   JE ENCERRAR_JOGO
 
+  ;caso o usuario aperte "ESC" (ESCAPE) --> sair da tela
   CMP AL, 27
   JE ENCERRAR_JOGO
 
@@ -184,16 +185,19 @@ MENU:
   XOR BH, BH
   INT 10H
 
-  ; Se o modo for inválido, imprimir
+  ; Se o modo (tecla inserida pelo user) for inválida, imprimir
   ; mensagem de erro
-  ADD DH, 2
-  LEA SI, MSG_MODE_ERROR
-  MOV CX, LEN_MODE_ERROR
-  MOV BL, CLR_WARNING
-  CALL PRINT_CENTERED
 
-  CALL ANY_KEY
-  JMP MENU
+ ; Prepara e exibe a mensagem de erro centralizada 2 linhas abaixo
+  ADD DH, 2                ; Desce 2 linhas a partir da posição atual do cursor
+  LEA SI, MSG_MODE_ERROR   ; Carrega o endereço da string "Modo invalido."
+  MOV CX, LEN_MODE_ERROR   ; Define o tamanho da mensagem em CX
+  MOV BL, CLR_WARNING      ; Define a cor vermelha de aviso em BL
+  CALL PRINT_CENTERED      ; Imprime a mensagem centralizada na tela
+
+  ; Aguarda confirmação do usuário e reinicia o menu
+  CALL ANY_KEY             ; Pausa o programa até qualquer tecla ser pressionada
+  JMP MENU                 ; Volta ao início do menu para nova escolha
 
 ENCERRAR_JOGO:
   ; Limpa a tela
@@ -219,14 +223,15 @@ START_MATCH:
   CMP GAME_MODE, 2
   JNE GAME_LOOP
 
-  ; Sorteia quem começa contra a CPU usando os centésimos de segundo
-  MOV AH, 2CH
-  INT 21H
+ ; Sorteia quem começa contra a CPU usando os centésimos de segundo
+ ; Lê a hora do sistema (DL recebe os centésimos de segundo, de 0 a 99)
+  MOV AH, 2CH              ; Função 2CH do DOS: obter hora do sistema
+  INT 21H                  ; Executa a interrupção
 
-  AND DL, 1
-  CMP DL, 0
-  ; Se DL == 0, humano começa com X e CPU fica com O
-  JE GAME_LOOP
+  ; Isola o último bit de DL para sortear par (0) ou ímpar (1)
+  AND DL, 1                ; Se DL for par -> 0; se for ímpar -> 1
+  CMP DL, 0                ; Verifica se o resultado do sorteio foi 0
+  JE GAME_LOOP             ; Se 0, mantém o padrão (humano = X, CPU = O) e inicia o jogo
 
   ; Se DL == 1, CPU começa e assume o símbolo X (TURN_NOW já é X)
   MOV CPU_SYMBOL, 'X'
