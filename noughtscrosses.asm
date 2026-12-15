@@ -584,13 +584,10 @@ CHECK_WIN ENDP
 ; ==========================================
 
 FIND_TACTIC PROC NEAR
-  ; Entradas:
-  ; AL = símbolo que queremos analisar
-  ; Saídas:
-  ; AL = índice livre ou
-  ;      0FFH se não houver
-  ;      lance vencedor ou
-  ;      impedimento do adversário
+  ; Varre as 8 combinações de WIN_COMBOS procurando uma linha com
+  ; exatamente 2 ocorrências do símbolo em AL e 1 casa vazia.
+  ; Entradas: AL = símbolo analisado ('X' ou 'O')
+  ; Saídas:   AL = índice livre (0..8) ou 0FFH se não houver jogada tática
 
   PUSH BX
   PUSH CX
@@ -601,32 +598,29 @@ FIND_TACTIC PROC NEAR
   LEA SI, WIN_COMBOS
   LEA BX, MATRIX
   MOV CX, 8
-  XOR DL, DL
+  XOR DL, DL               ; DL = 0 (referência para casa vazia)
 
 TACTIC_LINE:
-  ; Contador de símbolos buscados no combo
+  ; DH conta ocorrências do símbolo; bit 7 (80H) marca linha bloqueada pelo oposto
   XOR DH, DH
+  ; AH guarda o índice da casa vazia encontrada (0FFH = nenhuma ainda)
   MOV AH, 0FFH
 
   PUSH CX
   MOV CX, 3
 
 TACTIC_CELL:
-  ; Armazena o índice do combo em DI (byte)
+  ; Isola o índice do combo (byte) em DI para indexar MATRIX
   MOV DI, [SI]
   AND DI, 0FFH
 
-  ; Comparação em byte
-
-  ; Verifica se a posição contém o símbolo buscado
   CMP [BX+DI], AL
   JE TACTIC_MATCH
 
-  ; Verifica se a posição está vazia
   CMP [BX+DI], DL
   JE TACTIC_EMPTY
 
-  ; Existe símbolo oposto
+  ; Símbolo oposto encontrado: liga o bit 7 de DH para invalidar esta combinação
   OR DH, 80H
   JMP TACTIC_ADVANCE
 
@@ -635,6 +629,7 @@ TACTIC_MATCH:
   JMP TACTIC_ADVANCE
 
 TACTIC_EMPTY:
+  ; Registra o índice da casa livre candidata
   MOV AH, [SI]
 
 TACTIC_ADVANCE:
@@ -643,23 +638,22 @@ TACTIC_ADVANCE:
 
   POP CX
 
-  ; Se houver 2 símbolos iguais na sequência,
-  ; verifica se a terceira posição está livre
+  ; Jogada tática válida exige: exatamente 2 símbolos (DH == 2, sem bit 7)
+  ; e uma casa vazia registrada em AH
   CMP DH, 2
   JNE TACTIC_NEXT
 
-  ; Se AH não foi modificado,
-  ; a posição não está livre
   CMP AH, 0FFH
   JE TACTIC_NEXT
 
-  ; Retorna o índice livre em AL
+  ; Retorna o índice da jogada tática em AL
   MOV AL, AH
   JMP TACTIC_DONE
 
 TACTIC_NEXT:
   LOOP TACTIC_LINE
 
+  ; Nenhuma oportunidade de vitória ou bloqueio encontrada
   MOV AL, 0FFH
 
 TACTIC_DONE:
@@ -679,8 +673,10 @@ FIND_TACTIC ENDP
 ; ==========================================
 
 CPU_MOVE PROC NEAR
+  ; Executa o turno da CPU seguindo 4 níveis de prioridade:
+  ; 1) Vencer | 2) Bloquear oponente | 3) Ocupar centro | 4) Primeira casa livre
   ; Entradas: nenhuma
-  ; Saídas: nenhuma
+  ; Saídas:   atualiza MATRIX e incrementa MOVE_COUNT
 
   PUSH AX
   PUSH BX
@@ -688,29 +684,28 @@ CPU_MOVE PROC NEAR
 
   LEA BX, MATRIX
 
-  ; Tenta completar uma linha com o símbolo da CPU
+  ; Prioridade 1 (Ataque): busca linha com 2 peças da CPU para vencer
   MOV AL, CPU_SYMBOL
   CALL FIND_TACTIC
   CMP AL, 0FFH
   JNE CPU_PLACE
 
-  ; Tenta impedir a vitória do adversário
+  ; Prioridade 2 (Defesa): inverte X <-> O via XOR 17H para bloquear o humano
   MOV AL, CPU_SYMBOL
-  ; Converte X <-> O para buscar ameaça do oponente
   XOR AL, 17H
   CALL FIND_TACTIC
   CMP AL, 0FFH
   JNE CPU_PLACE
 
-  ; Se possível, ocupa o centro
+  ; Prioridade 3 (Estratégia): ocupa o centro do tabuleiro (índice 4), se livre
   MOV AL, [BX+4]
   CMP AL, 0
-  ; Se não, procura a primeira posição livre
   JNE CPU_FIND_FREE
 
   MOV AL, 4
   JMP CPU_PLACE
 
+  ; Prioridade 4 (Fallback): percorre a matriz (0..8) e escolhe a 1ª casa livre
 CPU_FIND_FREE:
   XOR SI, SI
 
@@ -729,11 +724,10 @@ CPU_FOUND:
   MOV AX, SI
 
 CPU_PLACE:
-  ; Índice em AL
+  ; Converte o índice escolhido (em AL) para 16 bits e grava na matriz
   XOR AH, AH
   MOV SI, AX
 
-  ; Grava o símbolo atual da CPU na matriz
   MOV AL, CPU_SYMBOL
   MOV [BX+SI], AL
   INC MOVE_COUNT
