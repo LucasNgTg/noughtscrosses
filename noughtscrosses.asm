@@ -353,7 +353,7 @@ MAIN ENDP
 
 RESET_BOARD PROC NEAR
   ; Entradas: nenhuma
-  ; Saídas: nenhuma
+  ; Saídas: zera MATRIX, MOVE_COUNT e WINNER e atualiza TURN_NOW para 'X'
 
   PUSH AX
   PUSH CX
@@ -390,7 +390,7 @@ RESET_BOARD ENDP
 
 HUMAN_MOVE PROC NEAR
   ; Entradas: nenhuma
-  ; Saídas: nenhuma
+  ; Saídas: atualiza MATRIX
 
   PUSH AX
   PUSH BX
@@ -857,9 +857,9 @@ PRINT_MENU ENDP
 ; Retorna a coluna do cursor que permite centralizar o texto
 CENTER_TXT PROC NEAR
   ; Entradas:
-  ; DL = Número de caracteres
+  ;     DL = Número de caracteres
   ; Saídas:
-  ; DL = Coluna inicial centralizada
+  ;     DL = Coluna inicial centralizada
 
   SHR DL, 1
   NEG DL
@@ -871,10 +871,11 @@ CENTER_TXT ENDP
 ; Imprime uma string centralizada na linha
 PRINT_CENTERED PROC NEAR
   ; Entradas:
-  ; DH = Linha
-  ; CX = Tamanho
-  ; DS:SI = String
-  ; BL = Atributo
+  ;     DH = Linha
+  ;     CX = Tamanho
+  ;     DS:SI = String
+  ;     BL = Atributo
+  ; Saídas: nenhuma
 
   PUSH AX
 
@@ -894,10 +895,11 @@ PRINT_CENTERED ENDP
 ; Imprime uma string com atributo
 PRINT_STR PROC NEAR
   ; Entradas:
-  ; BH = Página
-  ; DS:SI = Início da string
-  ; BL = Atributo
-  ; CX = Tamanho da string
+  ;     BH = Página
+  ;     DS:SI = Início da string
+  ;     BL = Atributo
+  ;     CX = Tamanho da string
+  ; Saídas: nenhuma
 
   PUSH AX
   PUSH CX
